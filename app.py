@@ -4,7 +4,7 @@ import joblib
 import logging
 from pathlib import Path
 from urllib.parse import urlparse
-import textwrap  # <-- add this
+import textwrap
 
 # --- Local Imports (Ensure these files are in the root directory) ---
 try:
@@ -327,40 +327,154 @@ network_model = load_model()
 def prediction_label(pred):
     return "Legitimate" if int(float(pred)) == 1 else "Phishing"
 
+def get_prediction_confidence(df: pd.DataFrame, raw_pred) -> float:
+    """
+    Returns confidence (%) for the predicted class.
+    Works with models that expose predict_proba.
+    Falls back to 50.0 if not available.
+    """
+    try:
+        proba = network_model.predict_proba(df)
+        if proba is None:
+            return 50.0
+
+        p = proba[0]
+        # Try to align probability with the predicted class using model.classes_
+        classes = None
+        if hasattr(network_model, "model") and hasattr(network_model.model, "classes_"):
+            classes = list(network_model.model.classes_)
+        elif hasattr(network_model, "classes_"):
+            classes = list(network_model.classes_)
+
+        # Determine predicted label from raw_pred (your app uses 1=Legitimate else Phishing)
+        pred_label = prediction_label(raw_pred)
+
+        if classes is not None and len(p) == len(classes):
+            # Pick the index matching raw_pred if possible
+            if raw_pred in classes:
+                idx = classes.index(raw_pred)
+                return float(p[idx]) * 100.0
+
+            # Otherwise map by label to likely class values
+            if pred_label == "Legitimate":
+                for candidate in (1, "Legitimate", "legitimate", True):
+                    if candidate in classes:
+                        return float(p[classes.index(candidate)]) * 100.0
+            else:
+                for candidate in (-1, 0, "Phishing", "phishing", False):
+                    if candidate in classes:
+                        return float(p[classes.index(candidate)]) * 100.0
+
+        # Fallback: use max prob as confidence
+        return float(max(p)) * 100.0
+
+    except Exception:
+        return 50.0
+
+
+def _extract_domain(url: str) -> str:
+    try:
+        host = urlparse(url).netloc.lower().strip()
+        if ":" in host:
+            host = host.split(":", 1)[0]
+        if host.startswith("www."):
+            host = host[4:]
+        return host
+    except Exception:
+        return ""
+
+
+def _is_trusted_domain(host: str) -> bool:
+    host = (host or "").lower()
+    for d in (TRUSTED_DOMAINS + INDIA_DOMAINS):
+        d = d.lower()
+        if host == d or host.endswith("." + d):
+            return True
+    return False
+
+
+def enforce_trusted_override(label: str, confidence: float, url: str):
+    """
+    If URL belongs to a trusted domain list, force a safe verdict with strong confidence.
+    """
+    host = _extract_domain(url)
+    if _is_trusted_domain(host):
+        return "Legitimate", max(float(confidence), 95.0)
+    return label, confidence
+
 def get_risk_level(confidence, prediction):
     if prediction == "Legitimate":
         if confidence >= 90: return "Very Low Risk"
         if confidence >= 70: return "Low Risk"
         return "Uncertain"
-    else: # Phishing
+    else:  # Phishing
         if confidence >= 90: return "High Risk"
         if confidence >= 70: return "Medium Risk"
         return "Suspicious"
 
-def get_prediction_confidence(df, raw_pred):
-    if hasattr(network_model.model, "predict_proba"):
-        proba = network_model.model.predict_proba(network_model.preprocessor.transform(df))[0]
-        class_index = list(network_model.model.classes_).index(raw_pred)
-        return round(float(proba[class_index]) * 100, 2)
-    return 100.0
+def _ui_color_for_risk(risk_level: str, label: str) -> str:
+    """
+    High-contrast palette that is clearly visible on your dark theme.
+    """
+    SAFE = "#22C55E"       # green
+    LOW = "#34D399"        # emerald
+    UNCERTAIN = "#60A5FA"  # blue
+    MEDIUM = "#F59E0B"     # amber
+    HIGH = "#EF4444"       # red
 
-def _get_hostname(url: str) -> str:
-    try: return urlparse(url).hostname or url.lower()
-    except Exception: return url.lower()
+    rl = (risk_level or "").lower()
+    lb = (label or "").lower()
 
-def _is_trusted_hostname(hostname: str) -> bool:
-    if not hostname: return False
-    all_trusted = TRUSTED_DOMAINS + INDIA_DOMAINS
-    for d in all_trusted:
-        if hostname == d.lower() or hostname.endswith("." + d.lower()): return True
-    return False
+    if "phishing" in lb:
+        return HIGH
+    if "very low" in rl:
+        return SAFE
+    if "low" in rl:
+        return LOW
+    if "medium" in rl:
+        return MEDIUM
+    if "high" in rl:
+        return HIGH
+    return UNCERTAIN
 
-def enforce_trusted_override(pred_label: str, confidence: float, url: str):
-    host = _get_hostname(url)
-    if _is_trusted_hostname(host):
-        forced_conf = max(confidence, 95.0)
-        return "Legitimate", round(forced_conf, 2)
-    return pred_label, round(confidence, 2)
+def render_confidence_bar(confidence: float, color_hex: str, label: str = "Confidence"):
+    def clamp_pct(x: float) -> float:
+        try:
+            return max(0.0, min(100.0, float(x)))
+        except Exception:
+            return 0.0
+
+    def hex_to_rgb(hex_color: str):
+        h = (hex_color or "").lstrip("#")
+        if len(h) != 6:
+            return (96, 165, 250)  # fallback blue-ish
+        return tuple(int(h[i:i+2], 16) for i in (0, 2, 4))
+
+    def mix_with_white(hex_color: str, amount: float = 0.22) -> str:
+        r, g, b = hex_to_rgb(hex_color)
+        r2 = int(r + (255 - r) * amount)
+        g2 = int(g + (255 - g) * amount)
+        b2 = int(b + (255 - b) * amount)
+        return f"rgb({r2},{g2},{b2})"
+
+    pct = clamp_pct(confidence)
+    c1 = (color_hex or "#60A5FA").strip()
+    c2 = mix_with_white(c1, 0.22)
+
+    st.markdown(
+        f"""
+        <div class="conf-wrap">
+          <div class="conf-top">
+            <div>{label}</div>
+            <div><b>{pct:.2f}%</b></div>
+          </div>
+          <div class="conf-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{pct:.2f}">
+            <div class="conf-fill" style="--w:{pct:.2f}%; --c1:{c1}; --c2:{c2}; width:{pct:.2f}%;"></div>
+          </div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 # --- Dictionaries for descriptive text (global scope) ---
 feature_options = {
@@ -507,21 +621,22 @@ else:
     with st.container():
         st.markdown('<div class="result-card">', unsafe_allow_html=True)
         st.subheader("📊 Prediction Results")
-        
-        # Determine color based on risk
-        if "High" in risk_level: bar_color = "red"
-        elif "Medium" in risk_level: bar_color = "orange"
-        elif "Low" in risk_level: bar_color = "green"
-        else: bar_color = "blue"
 
-        # Display Verdict and Risk Level
+        bar_color = _ui_color_for_risk(risk_level, label)
+
         col1, col2 = st.columns(2)
-        col1.markdown(f"**Verdict:** <span style='color:{bar_color}; font-size:1.5rem; font-weight:bold;'>{label}</span>", unsafe_allow_html=True)
-        col2.markdown(f"**Assessed Risk Level:** <span style='color:{bar_color}; font-size:1.5rem; font-weight:bold;'>{risk_level}</span>", unsafe_allow_html=True)
-        
-        # --- FIX: Use Streamlit's native progress bar for better UI ---
-        st.progress(int(confidence), text=f"Confidence: {confidence}%")
-        
+        col1.markdown(
+            f"**Verdict:** <span style='color:{bar_color}; font-size:1.5rem; font-weight:800;'>{label}</span>",
+            unsafe_allow_html=True,
+        )
+        col2.markdown(
+            f"**Assessed Risk Level:** <span style='color:{bar_color}; font-size:1.5rem; font-weight:800;'>{risk_level}</span>",
+            unsafe_allow_html=True,
+        )
+
+        # FIX: themed confidence bar
+        render_confidence_bar(confidence, bar_color)
+
         st.markdown("---")
         
         # Display Confidence Metrics
