@@ -1,7 +1,31 @@
 venv
+.venv/
+.conda/
+
+# Python caches and local tooling
 .env
+.env.*
+!.env.example
 logs/
 *.log
 __pycache__/
 *.pyc
 .vercel
+
+# Local secrets and connection test scripts
+data_t.py
+*.pem
+*.key
+
+# Local databases, datasets, and generated ML artifacts
+*.db
+*.sqlite
+*.sqlite3
+Network_Data/
+artifacts/
+final_model/
+
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
