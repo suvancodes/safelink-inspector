@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/index.py": {
+      "excludeFiles": "{.venv/**,.git/**,artifacts/**,Network_Data/**,logs/**,__pycache__/**,**/*.pyc,mlflow.db,explane.ipynb}"
+    }
+  },
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/api/index.py" }
+  ]
+}
