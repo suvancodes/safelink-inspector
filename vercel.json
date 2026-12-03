@@ -1,11 +1,15 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
-    "api/index.py": {
+    "app.py": {
+      "includeFiles": "{templates/**,final_model/**}",
       "excludeFiles": "{.venv/**,.git/**,artifacts/**,Network_Data/**,logs/**,__pycache__/**,**/*.pyc,mlflow.db,explane.ipynb}"
     }
   },
   "rewrites": [
-    { "source": "/(.*)", "destination": "/api/index.py" }
+    {
+      "source": "/(.*)",
+      "destination": "/app.py"
+    }
   ]
 }

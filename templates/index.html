@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% block title %}About · SafeLink Inspector{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-copy">
+    <p class="eyebrow">A clearer way to inspect suspicious links</p>
+    <h1>Know what a link is telling you.</h1>
+    <p>SafeLink Inspector looks at a website's URL, connection, and page behavior to highlight patterns that may be associated with phishing. The result page explains the findings in plain language.</p>
+    <a class="button" href="{{ url_for('scan') }}">Start a URL scan <span aria-hidden="true">→</span></a>
+  </div>
+  <div class="hero-art" aria-hidden="true">
+    <div class="shield">✓</div>
+    <div class="hero-note">Understand the signals. Make a more informed choice.</div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="about-heading">
+  <div class="section-heading">
+    <p class="eyebrow">About the project</p>
+    <h2 id="about-heading">What is SafeLink Inspector?</h2>
+    <p>It is a phishing-detection project that combines an ML model with URL and webpage checks. It is designed to help people pause and review a link before sharing information with a website.</p>
+  </div>
+  <div class="card-grid">
+    <article class="info-card">
+      <div class="card-icon" aria-hidden="true">⌁</div>
+      <h3>Inspect the address</h3>
+      <p>Review URL structure, domain patterns, redirects, and available connection signals.</p>
+    </article>
+    <article class="info-card">
+      <div class="card-icon" aria-hidden="true">▤</div>
+      <h3>Look at page behavior</h3>
+      <p>When a page can be reached, examine links, forms, embedded resources, and other page patterns.</p>
+    </article>
+    <article class="info-card">
+      <div class="card-icon" aria-hidden="true">◈</div>
+      <h3>Explain the result</h3>
+      <p>See the model's classification alongside grouped signals and a plain-language explanation.</p>
+    </article>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="flow-heading">
+  <div class="section-heading">
+    <p class="eyebrow">Simple three-step flow</p>
+    <h2 id="flow-heading">From link to explanation</h2>
+  </div>
+  <div class="how-grid">
+    <article class="how-card"><h3>Learn what it checks</h3><p>Start here for a quick overview of the project and its limits.</p></article>
+    <article class="how-card"><h3>Submit a public URL</h3><p>Enter the full website address you want the scanner to inspect.</p></article>
+    <article class="how-card"><h3>Review the findings</h3><p>Read the verdict, warning signals, and details before deciding what to do.</p></article>
+  </div>
+</section>
+
+<aside class="notice">
+  <strong>Important: use this as a helpful signal, not a guarantee.</strong>
+  <p>A model can make mistakes. A “Likely legitimate” result does not prove that a site is safe. Verify the domain independently before entering passwords, payment details, or personal information.</p>
+</aside>
+<div class="actions"><a class="button" href="{{ url_for('scan') }}">Continue to URL submission <span aria-hidden="true">→</span></a></div>
+{% endblock %}

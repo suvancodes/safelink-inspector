@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Scan results · SafeLink Inspector{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <p class="eyebrow">Step 3 of 3 · Scan results</p>
+  <h1>Here’s what the scan found.</h1>
+  <p>Start with the overall model result, then review the signal groups to understand what influenced the assessment.</p>
+</header>
+
+{% if result %}
+<section class="result-hero {{ 'warning' if result.label == 'Phishing' else 'clear' }}" aria-labelledby="verdict-heading">
+  <div class="verdict">
+    <span class="verdict-icon" aria-hidden="true">{{ '!' if result.label == 'Phishing' else '✓' }}</span>
+    <div>
+      <p class="eyebrow" style="margin-bottom:6px">{{ 'Recognized website' if result.recognized_site else 'Model assessment' }}</p>
+      <h2 id="verdict-heading">{{ 'Recognized common website' if result.recognized_site else 'Potential phishing' if result.label == 'Phishing' else 'Likely legitimate' }}</h2>
+      <p>Scanned site: <strong>{{ result.target }}</strong></p>
+    </div>
+  </div>
+  <span class="verdict-tag">{{ result.risk_level }} risk · {{ result.confidence }}% confidence</span>
+</section>
+
+<div class="summary-grid" aria-label="Signal summary">
+  <div class="metric"><strong>{{ result.total_signals }}</strong><span>Signals reviewed</span></div>
+  <div class="metric warning"><strong>{{ result.warnings }}</strong><span>Warning signals</span></div>
+  <div class="metric clear"><strong>{{ result['clear'] }}</strong><span>No warning found</span></div>
+  <div class="metric neutral"><strong>{{ result.unclear }}</strong><span>Unclear signals</span></div>
+</div>
+<section class="findings" aria-labelledby="findings-heading">
+  <h3 id="findings-heading">{% if result.reasons %}Patterns to review{% else %}No specific warning explanation{% endif %}</h3>
+  {% if result.reasons %}
+  <ul>{% for reason in result.reasons %}<li>{{ reason }}</li>{% endfor %}</ul>
+  {% else %}
+  <p>The model returned a classification, but the scanner did not report a separate warning explanation for this page.</p>
+  {% endif %}
+</section>
+
+<section class="section" style="margin-top:0" aria-labelledby="signals-heading">
+  <div class="section-heading">
+    <p class="eyebrow">Evidence at a glance</p>
+    <h2 id="signals-heading">What was checked</h2>
+    <p>“Unclear” means the signal was neutral, unavailable, or could not be determined. It is not automatically a warning.</p>
+  </div>
+  <div class="group-grid">
+    {% for group in result.signal_groups %}
+    <article class="group-card">
+      <div class="group-head"><h3>{{ group.name }}</h3><span class="group-count">{{ group.warnings }} warning{{ '' if group.warnings == 1 else 's' }}</span></div>
+      <div class="signal-list">
+        {% for signal in group.signals %}
+        <div class="signal-row">
+          <div><span class="signal-name">{{ signal.title }}</span><span class="signal-description">{{ signal.description }}</span></div>
+          <span class="signal-status {{ signal.tone }}">{{ signal.status }}</span>
+        </div>
+        {% endfor %}
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+</section>
+
+<aside class="result-note">
+  <strong>How to use this result:</strong>
+  {% if result.manual %}
+    This assessment uses the feature values you selected. Its accuracy depends on those inputs; it did not visit or verify a website.
+  {% elif result.recognized_site %}
+    This exact hostname is on the built-in list of common, established websites, so it is shown as legitimate. This is a domain-level shortcut, not a guarantee that every page, link, or message on the site is safe. Check the address and page context before sharing sensitive information.
+  {% elif result.label == 'Phishing' %}
+    This model classified the site as potential phishing. Avoid signing in or sharing payment or personal information unless you independently verify the address.
+  {% else %}
+    The model did not classify the site as phishing. That is not proof of safety—check the spelling and ownership of the domain before sharing sensitive information.
+  {% endif %}
+  {% if not result.manual %}{% if result.page_loaded %} The page was reachable (HTTP {{ result.status_code if result.status_code else 'status unavailable' }}).{% else %} The page could not be loaded, so some page-related signals may be unclear.{% endif %}{% endif %}
+</aside>
+<div class="actions">
+  <a class="button" href="{{ url_for('scan') }}">Scan another URL</a>
+  <a class="button secondary" href="{{ url_for('home') }}">Back to overview</a>
+</div>
+{% else %}
+<section class="empty-result">
+  <div class="card-icon" aria-hidden="true" style="margin:0 auto 16px">◎</div>
+  <h2>No scan results yet</h2>
+  <p>Submit a URL first. We’ll show the model assessment and explain the signals here.</p>
+  <a class="button" href="{{ url_for('scan') }}">Go to URL submission <span aria-hidden="true">→</span></a>
+</section>
+{% endif %}
+{% endblock %}

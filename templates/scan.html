@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Analyze a website · SafeLink Inspector{% endblock %}
+{% block content %}
+<header class="page-heading">
+  <p class="eyebrow">Step 2 of 3 · Choose an analysis method</p>
+  <h1>How would you like to check it?</h1>
+  <p>Scan a public URL automatically, or enter the website signals yourself.</p>
+</header>
+
+{% if error %}<div class="error-box" role="alert">{{ error }}</div>{% endif %}
+<div class="mode-grid">
+  <section class="panel" aria-labelledby="url-heading">
+    <p class="eyebrow">Automatic</p>
+    <h2 id="url-heading" style="font-size:1.25rem; margin-bottom:20px">Scan a URL</h2>
+    <form action="{{ url_for('result_page') }}" method="post">
+      <label class="field-label" for="url">Website address</label>
+      <div class="url-field"><span aria-hidden="true">↗</span><input id="url" name="url" type="url" placeholder="https://example.com" autocomplete="url" required maxlength="2048" value="{{ request.form.get('url', '') }}"></div>
+      <p class="form-help">We inspect the public page and its available signals. Local addresses are not accepted.</p>
+      <button class="button" type="submit">Analyze URL <span aria-hidden="true">→</span></button>
+    </form>
+    <div class="scan-points"><div class="scan-point"><strong>URL and domain</strong><span>Address format, DNS, HTTPS, and registration signals.</span></div><div class="scan-point"><strong>Page behavior</strong><span>Forms, links, scripts, and resources when available.</span></div></div>
+  </section>
+
+  <section class="panel" aria-labelledby="manual-heading">
+    <p class="eyebrow">Manual</p>
+    <h2 id="manual-heading" style="font-size:1.25rem; margin-bottom:8px">Enter website features</h2>
+    <p class="form-help">Choose the closest description for each signal. The model will assess your answers.</p>
+    <form action="{{ url_for('manual_result') }}" method="post">
+      <div class="manual-grid">
+      {% for feature in features %}
+        {% set options = manual_options.get(feature, default_options) %}
+        <div class="manual-field">
+          <label class="field-label" for="f-{{ loop.index }}">{{ feature.replace('_', ' ').title() }}</label>
+          <select id="f-{{ loop.index }}" name="{{ feature }}" required>
+            {% for label, value in options.items() %}<option value="{{ label }}" {% if request.form.get(feature) == label %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </div>
+      {% endfor %}
+      </div>
+      <button class="button" type="submit">Predict from features <span aria-hidden="true">→</span></button>
+    </form>
+  </section>
+</div>
+<div class="actions"><a class="button secondary" href="{{ url_for('home') }}">← Back to project overview</a></div>
+{% endblock %}
